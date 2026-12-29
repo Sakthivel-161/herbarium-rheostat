@@ -40,6 +40,7 @@ const state = {
   speed: 1,
   elapsed: 0,
   beltOffset: 0,
+  upperBeltOffset: 0,
   scoreTimer: 0,
   driftDir: 1,
   particles: [],
@@ -118,28 +119,38 @@ function updateEngine(dt) {
     state.scoreTimer = 0;
   }
 
-  // Advance animated conveyor belt based on rheostat intensity
+  // Advance animated conveyor belt(s) based on rheostat intensity
   const beltSpeed = 24 + state.intensity * 1.15;
+  const upperBeltSpeed = 18 + state.intensity * 0.85;
   state.beltOffset = (state.beltOffset + beltSpeed * dt) % 48;
+  state.upperBeltOffset = (state.upperBeltOffset + upperBeltSpeed * dt) % 48;
   state.spriteFrame = Math.floor(state.elapsed * 6) % 4;
 
-  // Spawn & move botanical specimens along the conveyor belt
+  // Spawn & move botanical specimens along the conveyor belt(s)
   state.spawnTimer += dt;
-  const spawnInterval = Math.max(1.4, 3.6 - beltSpeed / 70);
+  const spawnInterval = Math.max(1.2, (state.stage === 2 ? 2.6 : 3.6) - beltSpeed / 70);
   if (state.spawnTimer >= spawnInterval) {
     state.spawnTimer = 0;
     const types = ["fern", "orchid", "succulent"];
     const type = types[Math.floor(Math.random() * types.length)];
+    const lane = state.stage === 2 && Math.random() < 0.5 ? 1 : 0;
     state.specimens.push({
-      x: 56,
+      x: lane === 1 ? canvas.width - 56 : 56,
+      lane,
       type,
       bobPhase: Math.random() * Math.PI * 2,
     });
   }
   for (const s of state.specimens) {
-    s.x += beltSpeed * dt;
+    if (s.lane === 1) {
+      s.x -= upperBeltSpeed * dt;
+    } else {
+      s.x += beltSpeed * dt;
+    }
   }
-  state.specimens = state.specimens.filter((s) => s.x < canvas.width - 42);
+  state.specimens = state.specimens.filter((s) =>
+    s.lane === 1 ? s.x > 42 : s.x < canvas.width - 42
+  );
 
   // Collision detection: specimen spacing & climate scanner gate
   if (state.warningTimer > 0) {
@@ -153,6 +164,7 @@ function updateEngine(dt) {
     for (let j = i + 1; j < state.specimens.length; j++) {
       const a = state.specimens[i];
       const b = state.specimens[j];
+      if (a.lane !== b.lane) continue;
       const dist = Math.abs(a.x - b.x);
       if (dist < 30) {
         const push = (30 - dist) * 0.5;
@@ -256,16 +268,16 @@ function updateEngine(dt) {
   }
 }
 
-function drawConveyorBelt(width, height) {
-  const beltY = height - 92;
+function drawConveyorBelt(width, height, beltY = height - 92, offset = state.beltOffset, lane = 0) {
   const beltH = 26;
   const beltX = 48;
   const beltW = width - 96;
   const slatSpacing = 48;
+  const dir = lane === 1 ? -1 : 1;
 
   // Belt housing
   ctx.fillStyle = "#1f2b22";
-  ctx.strokeStyle = "#b78d4a";
+  ctx.strokeStyle = lane === 1 ? "#c79b57" : "#b78d4a";
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.roundRect(beltX, beltY, beltW, beltH, 13);
@@ -279,16 +291,17 @@ function drawConveyorBelt(width, height) {
   ctx.clip();
   ctx.strokeStyle = "rgba(226, 200, 150, 0.35)";
   ctx.lineWidth = 4;
-  for (let x = beltX - slatSpacing + state.beltOffset; x < beltX + beltW + slatSpacing; x += slatSpacing) {
+  const shift = dir === 1 ? offset : slatSpacing - offset;
+  for (let x = beltX - slatSpacing + shift; x < beltX + beltW + slatSpacing; x += slatSpacing) {
     ctx.beginPath();
     ctx.moveTo(x, beltY + 2);
-    ctx.lineTo(x + 12, beltY + beltH - 2);
+    ctx.lineTo(x + 12 * dir, beltY + beltH - 2);
     ctx.stroke();
   }
   ctx.restore();
 
   // Rotating end rollers
-  const rollerAngle = (state.beltOffset / slatSpacing) * Math.PI * 2;
+  const rollerAngle = (offset / slatSpacing) * Math.PI * 2 * dir;
   [beltX + 13, beltX + beltW - 13].forEach((rx) => {
     const ry = beltY + beltH / 2;
     ctx.save();
@@ -309,9 +322,11 @@ function drawConveyorBelt(width, height) {
     ctx.restore();
   });
 
-  // Draw moving specimen sprites riding along the belt
+  // Draw moving specimen sprites riding along this lane
   for (const s of state.specimens) {
-    drawSpecimenSprite(s.x, beltY - 14, s.type, state.spriteFrame, s.bobPhase);
+    if ((s.lane || 0) === lane) {
+      drawSpecimenSprite(s.x, beltY - 14, s.type, state.spriteFrame, s.bobPhase);
+    }
   }
 }
 
@@ -497,8 +512,11 @@ function drawGameScreen() {
   // Sound-sensitive sentry patrol
   drawSentryPatrol();
 
-  // Animated greenhouse conveyor belt
-  drawConveyorBelt(width, height);
+  // Animated greenhouse conveyor belt(s)
+  drawConveyorBelt(width, height, height - 92, state.beltOffset, 0);
+  if (state.stage === 2) {
+    drawConveyorBelt(width, height, height - 186, state.upperBeltOffset, 1);
+  }
 
   // Conveyor noise ripples when running loud
   if (state.noiseLevel > 40) {
@@ -904,6 +922,7 @@ resetBtn.addEventListener("click", () => {
   state.speed = 1;
   state.elapsed = 0;
   state.beltOffset = 0;
+  state.upperBeltOffset = 0;
   state.specimens = [];
   state.spawnTimer = 0;
   state.spriteFrame = 0;
