@@ -13,6 +13,7 @@ const instructionsBackBtn = document.getElementById("instructions-back-btn");
 const menuBtn = document.getElementById("menu-btn");
 const resetBtn = document.getElementById("reset-btn");
 const levelCards = document.querySelectorAll(".level-card");
+
 const dial = document.getElementById("rheostat-dial");
 const valueLabel = document.getElementById("rheostat-value");
 const specimenStatus = document.getElementById("specimen-status");
@@ -20,27 +21,108 @@ const hudStability = document.getElementById("hud-stability");
 const hudScore = document.getElementById("hud-score");
 const hudStage = document.getElementById("hud-stage");
 
+const LEVELS = {
+  1: { name: "Fern Nursery", minIdeal: 30, maxIdeal: 70, driftSpeed: 4.5, drainRate: 8 },
+  2: { name: "Orchid Conservatory", minIdeal: 40, maxIdeal: 72, driftSpeed: 7.5, drainRate: 11 },
+  3: { name: "Desert Glasshouse", minIdeal: 48, maxIdeal: 78, driftSpeed: 11, drainRate: 14 },
+};
+
 const state = {
   running: false,
   intensity: Number(dial.value),
   stability: 100,
   score: 0,
   stage: 1,
+  elapsed: 0,
+  scoreTimer: 0,
+  driftDir: 1,
+  particles: [],
+  rafId: null,
+  lastTime: 0,
 };
 
+function initParticles(count = 28) {
+  state.particles = Array.from({ length: count }, () => ({
+    x: Math.random() * canvas.width,
+    y: Math.random() * canvas.height,
+    r: 1.5 + Math.random() * 2.5,
+    vx: (Math.random() - 0.5) * 14,
+    vy: -8 - Math.random() * 14,
+    alpha: 0.2 + Math.random() * 0.45,
+  }));
+}
+
+function getLevelConfig() {
+  return LEVELS[state.stage] || LEVELS[1];
+}
+
+function isInIdealZone(value) {
+  const { minIdeal, maxIdeal } = getLevelConfig();
+  return value >= minIdeal && value <= maxIdeal;
+}
+
 function getStatusMessage(value) {
-  if (value < 30) {
-    return "Low intensity — cool, shaded herbarium preservation.";
+  const { name, minIdeal, maxIdeal } = getLevelConfig();
+  if (state.stability <= 0) {
+    return `${name} lost stability — press Start or Reset to try again.`;
   }
-  if (value <= 70) {
-    return "Balanced environment — specimen thriving.";
+  if (value < minIdeal) {
+    return `${name}: Too cool & shaded (${value}%) — raise the rheostat above ${minIdeal}%.`;
   }
-  return "High intensity — warm, bright drying conditions.";
+  if (value > maxIdeal) {
+    return `${name}: Too warm & dry (${value}%) — lower the rheostat below ${maxIdeal}%.`;
+  }
+  return `${name}: Balanced climate (${value}%) — specimen thriving.`;
+}
+
+function updateEngine(dt) {
+  const level = getLevelConfig();
+  state.elapsed += dt;
+
+  // Environmental drift gently shifts intensity over time
+  if (Math.random() < dt * 0.35) {
+    state.driftDir *= -1;
+  }
+  const wave = Math.sin(state.elapsed * 0.9) * 0.4 + state.driftDir * 0.6;
+  state.intensity = Math.max(0, Math.min(100, state.intensity + wave * level.driftSpeed * dt));
+  dial.value = String(Math.round(state.intensity));
+
+  // Stability & specimen preservation scoring
+  if (isInIdealZone(state.intensity)) {
+    state.stability = Math.min(100, state.stability + dt * 5.5);
+    state.scoreTimer += dt;
+    if (state.scoreTimer >= 1.5) {
+      state.score += 1;
+      state.scoreTimer = 0;
+    }
+  } else {
+    state.stability = Math.max(0, state.stability - dt * level.drainRate);
+    state.scoreTimer = 0;
+  }
+
+  // Update floating pollen/mist particles
+  for (const p of state.particles) {
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    if (p.y < -10) {
+      p.y = canvas.height + 10;
+      p.x = Math.random() * canvas.width;
+    }
+    if (p.x < -10) p.x = canvas.width + 10;
+    if (p.x > canvas.width + 10) p.x = -10;
+  }
+
+  if (state.stability <= 0) {
+    stopLoop();
+    openMainMenu();
+  }
 }
 
 function drawGameScreen() {
   const { width, height } = canvas;
-  const { intensity } = state;
+  const { intensity, elapsed } = state;
+  const level = getLevelConfig();
+  const inZone = isInIdealZone(intensity);
 
   // Background tinted by rheostat intensity
   const bgHue = 135 - (intensity / 100) * 65;
@@ -64,21 +146,32 @@ function drawGameScreen() {
     ctx.stroke();
   }
 
+  // Floating particles
+  for (const p of state.particles) {
+    ctx.fillStyle = inZone
+      ? `rgba(202, 240, 186, ${p.alpha})`
+      : `rgba(235, 198, 130, ${p.alpha})`;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   // Ideal climate zone band
   const zoneWidth = width * 0.6;
   const zoneX = (width - zoneWidth) / 2;
-  ctx.fillStyle = "rgba(116, 189, 134, 0.14)";
+  ctx.fillStyle = inZone ? "rgba(116, 189, 134, 0.16)" : "rgba(217, 164, 91, 0.1)";
   ctx.fillRect(zoneX, 60, zoneWidth, height - 120);
-  ctx.strokeStyle = "rgba(116, 189, 134, 0.5)";
+  ctx.strokeStyle = inZone ? "rgba(116, 189, 134, 0.55)" : "rgba(217, 164, 91, 0.45)";
   ctx.lineWidth = 2;
   ctx.strokeRect(zoneX, 60, zoneWidth, height - 120);
 
-  // Specimen glow & placeholder leaf silhouette
+  // Specimen glow & breathing leaf silhouette
   const centerX = width / 2;
   const centerY = height / 2;
-  const glowRadius = 55 + (intensity / 100) * 65;
+  const breathe = 1 + Math.sin(elapsed * 2.2) * 0.04;
+  const glowRadius = (58 + (intensity / 100) * 62) * breathe;
   const glow = ctx.createRadialGradient(centerX, centerY, 10, centerX, centerY, glowRadius);
-  glow.addColorStop(0, "rgba(180, 232, 168, 0.55)");
+  glow.addColorStop(0, inZone ? "rgba(180, 232, 168, 0.58)" : "rgba(226, 180, 108, 0.48)");
   glow.addColorStop(1, "rgba(180, 232, 168, 0)");
   ctx.fillStyle = glow;
   ctx.beginPath();
@@ -87,13 +180,15 @@ function drawGameScreen() {
 
   ctx.save();
   ctx.translate(centerX, centerY);
-  ctx.fillStyle = intensity < 30 ? "#6ea6a0" : intensity > 70 ? "#d9a45b" : "#7ec88b";
+  ctx.rotate(Math.sin(elapsed * 1.4) * 0.05);
+  ctx.scale(breathe, breathe);
+  ctx.fillStyle = intensity < level.minIdeal ? "#6ea6a0" : intensity > level.maxIdeal ? "#d9a45b" : "#7ec88b";
   ctx.beginPath();
   ctx.moveTo(0, -58);
   ctx.quadraticCurveTo(46, -20, 0, 58);
   ctx.quadraticCurveTo(-46, -20, 0, -58);
   ctx.fill();
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.48)";
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(0, -48);
@@ -101,33 +196,70 @@ function drawGameScreen() {
   ctx.stroke();
   ctx.restore();
 
-  // Bottom intensity meter bar
+  // Bottom intensity meter bar with ideal zone highlight
   const barWidth = width - 160;
   const barX = 80;
   const barY = height - 34;
   ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
   ctx.fillRect(barX, barY, barWidth, 10);
 
+  const idealStartX = barX + (level.minIdeal / 100) * barWidth;
+  const idealWidth = ((level.maxIdeal - level.minIdeal) / 100) * barWidth;
+  ctx.fillStyle = "rgba(126, 200, 139, 0.6)";
+  ctx.fillRect(idealStartX, barY, idealWidth, 10);
+
   const markerX = barX + (intensity / 100) * barWidth;
-  ctx.fillStyle = "#e8f5e6";
+  ctx.fillStyle = inZone ? "#e8f5e6" : "#f2c179";
   ctx.beginPath();
   ctx.arc(markerX, barY + 5, 7, 0, Math.PI * 2);
   ctx.fill();
 }
 
 function updateUI() {
-  valueLabel.textContent = state.intensity;
-  specimenStatus.textContent = getStatusMessage(state.intensity);
-  hudStability.textContent = `${state.stability}%`;
+  const roundedIntensity = Math.round(state.intensity);
+  valueLabel.textContent = roundedIntensity;
+  specimenStatus.textContent = getStatusMessage(roundedIntensity);
+  hudStability.textContent = `${Math.round(state.stability)}%`;
   hudScore.textContent = state.score;
   hudStage.textContent = state.stage;
   drawGameScreen();
 }
 
-dial.addEventListener("input", () => {
-  state.intensity = Number(dial.value);
+function gameLoop(timestamp) {
+  if (!state.running) return;
+  const dt = Math.min(0.05, (timestamp - state.lastTime) / 1000 || 0);
+  state.lastTime = timestamp;
+
+  updateEngine(dt);
   updateUI();
-});
+
+  if (state.running) {
+    state.rafId = requestAnimationFrame(gameLoop);
+  }
+}
+
+function startLoop() {
+  if (state.rafId) cancelAnimationFrame(state.rafId);
+  if (state.stability <= 0) {
+    state.stability = 100;
+    state.score = 0;
+    state.scoreTimer = 0;
+    state.intensity = 50;
+    dial.value = "50";
+  }
+  state.running = true;
+  state.lastTime = performance.now();
+  overlay.classList.add("is-hidden");
+  state.rafId = requestAnimationFrame(gameLoop);
+}
+
+function stopLoop() {
+  state.running = false;
+  if (state.rafId) {
+    cancelAnimationFrame(state.rafId);
+    state.rafId = null;
+  }
+}
 
 function showMenuView(view) {
   menuMain.classList.toggle("is-hidden", view !== "main");
@@ -136,17 +268,17 @@ function showMenuView(view) {
 }
 
 function openMainMenu() {
-  state.running = false;
+  stopLoop();
   showMenuView("main");
   overlay.classList.remove("is-hidden");
 }
 
-startBtn.addEventListener("click", () => {
-  state.running = true;
-  overlay.classList.add("is-hidden");
+dial.addEventListener("input", () => {
+  state.intensity = Number(dial.value);
   updateUI();
 });
 
+startBtn.addEventListener("click", startLoop);
 levelsBtn.addEventListener("click", () => showMenuView("levels"));
 instructionsBtn.addEventListener("click", () => showMenuView("instructions"));
 levelsBackBtn.addEventListener("click", () => showMenuView("main"));
@@ -163,15 +295,18 @@ levelCards.forEach((card) => {
 });
 
 resetBtn.addEventListener("click", () => {
-  state.running = false;
+  stopLoop();
   state.intensity = 50;
   state.stability = 100;
   state.score = 0;
+  state.scoreTimer = 0;
   state.stage = 1;
+  state.elapsed = 0;
   dial.value = "50";
   levelCards.forEach((c) => c.classList.toggle("is-selected", c.dataset.level === "1"));
   openMainMenu();
   updateUI();
 });
 
+initParticles();
 updateUI();
