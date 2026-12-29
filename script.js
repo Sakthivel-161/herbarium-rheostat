@@ -5,6 +5,15 @@ const overlay = document.getElementById("canvas-overlay");
 const menuMain = document.getElementById("menu-main");
 const menuLevels = document.getElementById("menu-levels");
 const menuInstructions = document.getElementById("menu-instructions");
+const menuWin = document.getElementById("menu-win");
+const menuLose = document.getElementById("menu-lose");
+const winSummary = document.getElementById("win-summary");
+const loseSummary = document.getElementById("lose-summary");
+const winRestartBtn = document.getElementById("win-restart-btn");
+const winMenuBtn = document.getElementById("win-menu-btn");
+const loseRestartBtn = document.getElementById("lose-restart-btn");
+const loseMenuBtn = document.getElementById("lose-menu-btn");
+const pauseBtn = document.getElementById("pause-btn");
 const startBtn = document.getElementById("start-btn");
 const levelsBtn = document.getElementById("levels-btn");
 const instructionsBtn = document.getElementById("instructions-btn");
@@ -122,6 +131,9 @@ function updateEngine(dt) {
       } else if (state.stage === 2 && state.score >= 25) {
         state.stage = 3;
         levelCards.forEach((c) => c.classList.toggle("is-selected", c.dataset.level === "3"));
+      } else if (state.score >= 40) {
+        triggerEndState("win");
+        return;
       }
     }
     state.penaltyTimer = 0;
@@ -279,8 +291,7 @@ function updateEngine(dt) {
   }
 
   if (state.stability <= 0) {
-    stopLoop();
-    openMainMenu();
+    triggerEndState("lose");
   }
 }
 
@@ -891,6 +902,55 @@ function showMenuView(view) {
   menuMain.classList.toggle("is-hidden", view !== "main");
   menuLevels.classList.toggle("is-hidden", view !== "levels");
   menuInstructions.classList.toggle("is-hidden", view !== "instructions");
+  menuWin.classList.toggle("is-hidden", view !== "win");
+  menuLose.classList.toggle("is-hidden", view !== "lose");
+}
+
+function triggerEndState(outcome) {
+  stopLoop();
+  pauseBtn.textContent = "Pause";
+  if (outcome === "win") {
+    winSummary.textContent = `Preserved ${state.score} specimens in ${formatTime(state.elapsed)} across all chambers.`;
+    showMenuView("win");
+  } else {
+    loseSummary.textContent = `Reached ${state.score} specimens in ${formatTime(state.elapsed)} before stability collapsed.`;
+    showMenuView("lose");
+  }
+  overlay.classList.remove("is-hidden");
+}
+
+function resetGameState(openMenu = true) {
+  stopLoop();
+  state.intensity = 50;
+  state.stability = 100;
+  state.score = 0;
+  state.scoreTimer = 0;
+  state.penaltyTimer = 0;
+  state.stage = 1;
+  state.speed = 1;
+  state.elapsed = 0;
+  state.beltOffset = 0;
+  state.upperBeltOffset = 0;
+  state.specimens = [];
+  state.spawnTimer = 0;
+  state.spriteFrame = 0;
+  state.warning = null;
+  state.warningTimer = 0;
+  state.tutorialStep = 0;
+  state.tutorialHoldTime = 0;
+  state.tutorialDone = false;
+  state.speedChanged = false;
+  state.noiseLevel = 0;
+  state.sporeLevel = 0;
+  state.sentry = { x: 140, dir: 1, alert: 0 };
+  dial.value = "50";
+  pauseBtn.textContent = "Pause";
+  levelCards.forEach((c) => c.classList.toggle("is-selected", c.dataset.level === "1"));
+  speedButtons.forEach((b) => b.classList.toggle("is-active", b.dataset.speed === "1"));
+  if (openMenu) {
+    openMainMenu();
+  }
+  updateUI();
 }
 
 function openMainMenu() {
@@ -928,36 +988,29 @@ speedButtons.forEach((btn) => {
   });
 });
 
-resetBtn.addEventListener("click", () => {
-  stopLoop();
-  state.intensity = 50;
-  state.stability = 100;
-  state.score = 0;
-  state.scoreTimer = 0;
-  state.penaltyTimer = 0;
-  state.stage = 1;
-  state.speed = 1;
-  state.elapsed = 0;
-  state.beltOffset = 0;
-  state.upperBeltOffset = 0;
-  state.specimens = [];
-  state.spawnTimer = 0;
-  state.spriteFrame = 0;
-  state.warning = null;
-  state.warningTimer = 0;
-  state.tutorialStep = 0;
-  state.tutorialHoldTime = 0;
-  state.tutorialDone = false;
-  state.speedChanged = false;
-  state.noiseLevel = 0;
-  state.sporeLevel = 0;
-  state.sentry = { x: 140, dir: 1, alert: 0 };
-  dial.value = "50";
-  levelCards.forEach((c) => c.classList.toggle("is-selected", c.dataset.level === "1"));
-  speedButtons.forEach((b) => b.classList.toggle("is-active", b.dataset.speed === "1"));
-  openMainMenu();
-  updateUI();
+pauseBtn.addEventListener("click", () => {
+  if (!overlay.classList.contains("is-hidden")) return;
+  if (state.running) {
+    stopLoop();
+    pauseBtn.textContent = "Resume";
+  } else {
+    startLoop();
+    pauseBtn.textContent = "Pause";
+  }
 });
+
+winRestartBtn.addEventListener("click", () => {
+  resetGameState(false);
+  startLoop();
+});
+winMenuBtn.addEventListener("click", () => resetGameState(true));
+loseRestartBtn.addEventListener("click", () => {
+  resetGameState(false);
+  startLoop();
+});
+loseMenuBtn.addEventListener("click", () => resetGameState(true));
+
+resetBtn.addEventListener("click", () => resetGameState(true));
 
 initParticles();
 updateUI();

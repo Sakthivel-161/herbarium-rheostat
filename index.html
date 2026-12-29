@@ -89,6 +89,26 @@
             <button id="instructions-back-btn" class="btn btn--menu" type="button">Back</button>
           </div>
         </div>
+
+        <!-- Win View -->
+        <div id="menu-win" class="menu-view is-hidden">
+          <h2>Conservatory Preserved!</h2>
+          <p id="win-summary">You reached 40 specimens and mastered the Herbarium Rheostat.</p>
+          <div class="menu-actions">
+            <button id="win-restart-btn" class="btn btn--primary" type="button">Play Again</button>
+            <button id="win-menu-btn" class="btn btn--menu" type="button">Main Menu</button>
+          </div>
+        </div>
+
+        <!-- Lose View -->
+        <div id="menu-lose" class="menu-view is-hidden">
+          <h2>Stability Lost</h2>
+          <p id="lose-summary">The glasshouse climate collapsed. Adjust the rheostat and try again.</p>
+          <div class="menu-actions">
+            <button id="lose-restart-btn" class="btn btn--primary" type="button">Retry</button>
+            <button id="lose-menu-btn" class="btn btn--menu" type="button">Main Menu</button>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -116,6 +136,7 @@
         </div>
       </div>
       <div class="controls__actions">
+        <button id="pause-btn" class="btn" type="button">Pause</button>
         <button id="menu-btn" class="btn" type="button">Menu</button>
         <button id="reset-btn" class="btn" type="button">Reset</button>
       </div>
