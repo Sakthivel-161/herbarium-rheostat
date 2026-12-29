@@ -975,6 +975,10 @@ levelCards.forEach((card) => {
   card.addEventListener("click", () => {
     const level = Number(card.dataset.level);
     state.stage = level;
+    state.specimens = [];
+    state.warning = null;
+    state.warningTimer = 0;
+    state.sporeLevel = 0;
     levelCards.forEach((c) => c.classList.toggle("is-selected", c === card));
     updateUI();
   });
