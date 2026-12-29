@@ -481,6 +481,11 @@ function drawGameScreen() {
   // Animated greenhouse conveyor belt
   drawConveyorBelt(width, height);
 
+  // Conveyor noise ripples when running loud
+  if (state.noiseLevel > 40) {
+    drawConveyorNoiseRipples(width, height);
+  }
+
   // Climate scanner gate overlay on belt
   const gateCenter = width / 2;
   const gateW = 110;
@@ -521,6 +526,9 @@ function drawGameScreen() {
   if (state.stage === 1 && state.running) {
     drawTutorialCard();
   }
+
+  // Conveyor noise & alert gauge
+  drawNoiseGauge(width);
 
   // Bottom intensity meter bar with ideal zone highlight
   const barWidth = width - 160;
@@ -584,6 +592,66 @@ function drawSentryPatrol() {
   ctx.fillStyle = isAlert ? "#ff7b61" : "#e2c896";
   ctx.beginPath();
   ctx.arc(dir * 5, 0, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawConveyorNoiseRipples(width, height) {
+  const beltY = height - 79;
+  const strength = Math.min(1, (state.noiseLevel - 40) / 60);
+  const r = 16 + ((state.elapsed * 52) % 36);
+  const alpha = (1 - r / 52) * (0.35 + strength * 0.45);
+  const color = state.noiseLevel > 58 ? `235, 102, 76` : `226, 200, 150`;
+
+  [61, width - 61].forEach((rx) => {
+    ctx.save();
+    ctx.strokeStyle = `rgba(${color}, ${alpha})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(rx, beltY, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  });
+}
+
+function drawNoiseGauge(width) {
+  const w = 156;
+  const h = 44;
+  const x = width - w - 18;
+  const y = 16;
+  const isLoud = state.noiseLevel > 58;
+
+  ctx.save();
+  ctx.fillStyle = "rgba(22, 38, 28, 0.84)";
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, 10);
+  ctx.fill();
+  ctx.strokeStyle = isLoud ? "#e66a54" : "#b78d4a";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = isLoud ? "#ff9f8e" : "#e2c896";
+  ctx.font = "bold 10px system-ui, -apple-system, sans-serif";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "top";
+  ctx.fillText(isLoud ? "NOISE • ALERT" : "NOISE LEVEL", x + 10, y + 7);
+
+  ctx.textAlign = "right";
+  ctx.fillText(`${state.noiseLevel}%`, x + w - 10, y + 7);
+
+  const barX = x + 10;
+  const barY = y + 25;
+  const barW = w - 20;
+  ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
+  ctx.beginPath();
+  ctx.roundRect(barX, barY, barW, 8, 4);
+  ctx.fill();
+
+  const fillW = (state.noiseLevel / 100) * barW;
+  ctx.fillStyle = isLoud ? "#e66a54" : state.noiseLevel > 40 ? "#e2b262" : "#7ec88b";
+  ctx.beginPath();
+  ctx.roundRect(barX, barY, fillW, 8, 4);
   ctx.fill();
 
   ctx.restore();
