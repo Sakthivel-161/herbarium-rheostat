@@ -13,6 +13,7 @@ const instructionsBackBtn = document.getElementById("instructions-back-btn");
 const menuBtn = document.getElementById("menu-btn");
 const resetBtn = document.getElementById("reset-btn");
 const levelCards = document.querySelectorAll(".level-card");
+const speedButtons = document.querySelectorAll(".speed-btn");
 
 const dial = document.getElementById("rheostat-dial");
 const valueLabel = document.getElementById("rheostat-value");
@@ -33,6 +34,7 @@ const state = {
   stability: 100,
   score: 0,
   stage: 1,
+  speed: 1,
   elapsed: 0,
   scoreTimer: 0,
   driftDir: 1,
@@ -230,7 +232,7 @@ function gameLoop(timestamp) {
   const dt = Math.min(0.05, (timestamp - state.lastTime) / 1000 || 0);
   state.lastTime = timestamp;
 
-  updateEngine(dt);
+  updateEngine(dt * state.speed);
   updateUI();
 
   if (state.running) {
@@ -294,6 +296,13 @@ levelCards.forEach((card) => {
   });
 });
 
+speedButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    state.speed = Number(btn.dataset.speed);
+    speedButtons.forEach((b) => b.classList.toggle("is-active", b === btn));
+  });
+});
+
 resetBtn.addEventListener("click", () => {
   stopLoop();
   state.intensity = 50;
@@ -301,9 +310,11 @@ resetBtn.addEventListener("click", () => {
   state.score = 0;
   state.scoreTimer = 0;
   state.stage = 1;
+  state.speed = 1;
   state.elapsed = 0;
   dial.value = "50";
   levelCards.forEach((c) => c.classList.toggle("is-selected", c.dataset.level === "1"));
+  speedButtons.forEach((b) => b.classList.toggle("is-active", b.dataset.speed === "1"));
   openMainMenu();
   updateUI();
 });

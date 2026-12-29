@@ -354,6 +354,52 @@ body {
   gap: 0.6rem;
 }
 
+.speed-control {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.speed-control__label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.speed-control__buttons {
+  display: inline-flex;
+  background: var(--panel-tint);
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  padding: 0.2rem;
+  gap: 0.15rem;
+}
+
+.speed-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--fern-deep);
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 0.35rem 0.68rem;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.speed-btn:hover {
+  background: rgba(46, 96, 67, 0.12);
+}
+
+.speed-btn.is-active {
+  background: var(--fern);
+  color: #f9fbf7;
+  box-shadow: 0 2px 6px rgba(33, 70, 49, 0.25);
+}
+
 .btn {
   appearance: none;
   border: 1px solid var(--glass-border);
