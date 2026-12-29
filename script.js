@@ -40,6 +40,9 @@ const state = {
   scoreTimer: 0,
   driftDir: 1,
   particles: [],
+  specimens: [],
+  spawnTimer: 0,
+  spriteFrame: 0,
   rafId: null,
   lastTime: 0,
 };
@@ -106,6 +109,25 @@ function updateEngine(dt) {
   // Advance animated conveyor belt based on rheostat intensity
   const beltSpeed = 24 + state.intensity * 1.15;
   state.beltOffset = (state.beltOffset + beltSpeed * dt) % 48;
+  state.spriteFrame = Math.floor(state.elapsed * 6) % 4;
+
+  // Spawn & move botanical specimens along the conveyor belt
+  state.spawnTimer += dt;
+  const spawnInterval = Math.max(1.4, 3.6 - beltSpeed / 70);
+  if (state.spawnTimer >= spawnInterval) {
+    state.spawnTimer = 0;
+    const types = ["fern", "orchid", "succulent"];
+    const type = types[Math.floor(Math.random() * types.length)];
+    state.specimens.push({
+      x: 56,
+      type,
+      bobPhase: Math.random() * Math.PI * 2,
+    });
+  }
+  for (const s of state.specimens) {
+    s.x += beltSpeed * dt;
+  }
+  state.specimens = state.specimens.filter((s) => s.x < canvas.width - 42);
 
   // Update floating pollen/mist particles
   for (const p of state.particles) {
@@ -178,20 +200,108 @@ function drawConveyorBelt(width, height) {
     ctx.restore();
   });
 
-  // Small potted specimen trays riding along the belt
-  const traySpacing = 180;
-  const trayOffset = (state.elapsed * (24 + state.intensity * 1.15)) % traySpacing;
-  for (let x = beltX + 40 + trayOffset; x < beltX + beltW - 30; x += traySpacing) {
-    // Terracotta pot
-    ctx.fillStyle = "#b86a4b";
-    ctx.fillRect(x - 10, beltY - 14, 20, 14);
-    // Sprout leaf
-    ctx.fillStyle = "#7ec88b";
+  // Draw moving specimen sprites riding along the belt
+  for (const s of state.specimens) {
+    drawSpecimenSprite(s.x, beltY - 14, s.type, state.spriteFrame, s.bobPhase);
+  }
+}
+
+function drawSpecimenSprite(x, y, type, frame, bobPhase) {
+  const sway = Math.sin(state.elapsed * 4 + bobPhase) * 0.12;
+  const bounce = frame % 2 === 0 ? 0 : -1.5;
+
+  ctx.save();
+  ctx.translate(x, y + bounce);
+
+  // Terracotta pot base
+  ctx.fillStyle = "#b86a4b";
+  ctx.fillRect(-11, 0, 22, 14);
+  ctx.fillStyle = "#9c5539";
+  ctx.fillRect(-13, -3, 26, 4);
+
+  ctx.rotate(sway);
+
+  if (type === "fern") {
+    ctx.fillStyle = "#6ec182";
+    for (let i = -1; i <= 1; i++) {
+      ctx.save();
+      ctx.rotate(i * 0.42);
+      ctx.beginPath();
+      ctx.ellipse(0, -14, 5, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  } else if (type === "orchid") {
+    ctx.strokeStyle = "#5aa870";
+    ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.ellipse(x - 5, beltY - 19, 6, 3.5, -0.5, 0, Math.PI * 2);
-    ctx.ellipse(x + 5, beltY - 19, 6, 3.5, 0.5, 0, Math.PI * 2);
+    ctx.moveTo(0, -2);
+    ctx.lineTo(0, -20);
+    ctx.stroke();
+
+    // Animated blooming petals across 4 frames
+    const petalScale = 0.85 + (frame === 1 || frame === 2 ? 0.2 : 0);
+    ctx.fillStyle = "#e091b9";
+    for (let a = 0; a < 4; a++) {
+      ctx.save();
+      ctx.translate(0, -22);
+      ctx.rotate((a * Math.PI) / 2 + frame * 0.12);
+      ctx.beginPath();
+      ctx.ellipse(0, -5 * petalScale, 4 * petalScale, 6 * petalScale, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.fillStyle = "#f2cf7e";
+    ctx.beginPath();
+    ctx.arc(0, -22, 3, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    // Succulent rosette
+    ctx.fillStyle = "#66a9a2";
+    ctx.beginPath();
+    ctx.ellipse(-6, -9, 7, 4.5, -0.45, 0, Math.PI * 2);
+    ctx.ellipse(6, -9, 7, 4.5, 0.45, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#88c9bd";
+    ctx.beginPath();
+    ctx.ellipse(0, -13, 6, 8, 0, 0, Math.PI * 2);
     ctx.fill();
   }
+
+  ctx.restore();
+}
+
+function drawPollinatorSprite(width) {
+  const px = 110 + ((state.elapsed * 42) % (width - 220));
+  const py = 108 + Math.sin(state.elapsed * 2.6) * 24;
+  const wingFlap = Math.sin(state.elapsed * 22) * 0.65;
+
+  ctx.save();
+  ctx.translate(px, py);
+
+  // Soft wings
+  ctx.fillStyle = "rgba(244, 232, 184, 0.85)";
+  ctx.save();
+  ctx.rotate(-0.4 + wingFlap);
+  ctx.beginPath();
+  ctx.ellipse(-6, -4, 7, 4, -0.3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.save();
+  ctx.rotate(0.4 - wingFlap);
+  ctx.beginPath();
+  ctx.ellipse(6, -4, 7, 4, 0.3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Body
+  ctx.fillStyle = "#f7e8a4";
+  ctx.beginPath();
+  ctx.arc(0, 0, 3.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
 }
 
 function drawGameScreen() {
@@ -271,6 +381,9 @@ function drawGameScreen() {
   ctx.lineTo(0, 68);
   ctx.stroke();
   ctx.restore();
+
+  // Animated pollinator sprite gliding across the upper chamber
+  drawPollinatorSprite(width);
 
   // Animated greenhouse conveyor belt
   drawConveyorBelt(width, height);
@@ -390,6 +503,9 @@ resetBtn.addEventListener("click", () => {
   state.speed = 1;
   state.elapsed = 0;
   state.beltOffset = 0;
+  state.specimens = [];
+  state.spawnTimer = 0;
+  state.spriteFrame = 0;
   dial.value = "50";
   levelCards.forEach((c) => c.classList.toggle("is-selected", c.dataset.level === "1"));
   speedButtons.forEach((b) => b.classList.toggle("is-active", b.dataset.speed === "1"));
