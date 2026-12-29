@@ -7,29 +7,61 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <main class="app">
-    <header class="app__header">
-      <h1>Herbarium Rheostat</h1>
-      <p>Interactive botanical archive &amp; dial control.</p>
+  <main class="game-shell">
+    <header class="game-header">
+      <div>
+        <h1>Herbarium Rheostat</h1>
+        <p class="game-subtitle">Balance light, warmth, and moisture to preserve specimens.</p>
+      </div>
+      <div class="hud" aria-label="Game status">
+        <div class="hud__item">
+          <span class="hud__label">Stability</span>
+          <span id="hud-stability" class="hud__value">100%</span>
+        </div>
+        <div class="hud__item">
+          <span class="hud__label">Specimens</span>
+          <span id="hud-score" class="hud__value">0</span>
+        </div>
+        <div class="hud__item">
+          <span class="hud__label">Stage</span>
+          <span id="hud-stage" class="hud__value">1</span>
+        </div>
+      </div>
     </header>
 
-    <section class="rheostat" aria-label="Rheostat Control">
-      <label for="rheostat-dial" class="rheostat__label">
-        Intensity: <span id="rheostat-value">50</span>%
-      </label>
-      <input
-        type="range"
-        id="rheostat-dial"
-        class="rheostat__input"
-        min="0"
-        max="100"
-        value="50"
-      />
+    <section class="canvas-wrapper" aria-label="Game screen">
+      <canvas id="game-canvas" width="800" height="450">
+        Your browser does not support the HTML5 canvas element.
+      </canvas>
+      <div id="canvas-overlay" class="canvas-overlay">
+        <h2>Herbarium Rheostat</h2>
+        <p>Adjust the rheostat dial to keep the specimen in the ideal climate zone.</p>
+        <button id="start-btn" class="btn btn--primary" type="button">Start Game</button>
+      </div>
     </section>
 
-    <section class="specimen" id="specimen-display" aria-live="polite">
-      <p class="specimen__status">Balanced environment — ready for specimens.</p>
+    <section class="controls" aria-label="Rheostat controls">
+      <div class="rheostat">
+        <label for="rheostat-dial" class="rheostat__label">
+          Rheostat Intensity: <span id="rheostat-value">50</span>%
+        </label>
+        <input
+          type="range"
+          id="rheostat-dial"
+          class="rheostat__input"
+          min="0"
+          max="100"
+          value="50"
+        />
+      </div>
+      <div class="controls__actions">
+        <button id="reset-btn" class="btn" type="button">Reset</button>
+      </div>
     </section>
+
+    <footer class="status-bar" aria-live="polite">
+      <p id="specimen-status" class="specimen__status">Balanced environment — ready to begin.</p>
+    </footer>
   </main>
 
   <script src="script.js"></script>
