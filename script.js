@@ -49,6 +49,8 @@ const state = {
   tutorialHoldTime: 0,
   tutorialDone: false,
   speedChanged: false,
+  noiseLevel: 0,
+  sentry: { x: 140, dir: 1, alert: 0 },
   rafId: null,
   lastTime: 0,
 };
@@ -189,6 +191,32 @@ function updateEngine(dt) {
       state.tutorialStep = 3;
       state.tutorialDone = true;
     }
+  }
+
+  // Sound-sensitive sentry patrol mechanics
+  const speedNoise = Math.max(0, (state.speed - 0.5) * 32);
+  const intensityNoise = state.intensity > 70 ? (state.intensity - 70) * 1.4 : state.intensity * 0.25;
+  state.noiseLevel = Math.min(100, Math.round(speedNoise + intensityNoise));
+
+  const sentrySpeed = 52 + (state.sentry.alert > 0.3 ? 36 : 0);
+  state.sentry.x += state.sentry.dir * sentrySpeed * dt;
+  if (state.sentry.x <= 86) {
+    state.sentry.x = 86;
+    state.sentry.dir = 1;
+  } else if (state.sentry.x >= canvas.width - 86) {
+    state.sentry.x = canvas.width - 86;
+    state.sentry.dir = -1;
+  }
+
+  if (state.noiseLevel > 58) {
+    state.sentry.alert = Math.min(1, state.sentry.alert + dt * 0.9);
+    if (state.sentry.alert > 0.65) {
+      state.stability = Math.max(0, state.stability - dt * 4.5);
+      state.warning = "WARNING: Sentry heard loud machinery! Lower speed or intensity.";
+      state.warningTimer = 0.7;
+    }
+  } else {
+    state.sentry.alert = Math.max(0, state.sentry.alert - dt * 0.5);
   }
 
   // Update floating pollen/mist particles
@@ -447,6 +475,9 @@ function drawGameScreen() {
   // Animated pollinator sprite gliding across the upper chamber
   drawPollinatorSprite(width);
 
+  // Sound-sensitive sentry patrol
+  drawSentryPatrol();
+
   // Animated greenhouse conveyor belt
   drawConveyorBelt(width, height);
 
@@ -508,6 +539,54 @@ function drawGameScreen() {
   ctx.beginPath();
   ctx.arc(markerX, barY + 5, 7, 0, Math.PI * 2);
   ctx.fill();
+}
+
+function drawSentryPatrol() {
+  const { x, dir, alert } = state.sentry;
+  const y = 78;
+  const isAlert = alert > 0.35;
+
+  ctx.save();
+  ctx.translate(x, y);
+
+  // Acoustic detection cone
+  const coneColor = isAlert
+    ? `rgba(235, 98, 76, ${0.18 + alert * 0.2})`
+    : "rgba(226, 200, 150, 0.14)";
+  ctx.fillStyle = coneColor;
+  ctx.beginPath();
+  ctx.moveTo(0, 8);
+  ctx.lineTo(dir * 95 - 28, 120);
+  ctx.lineTo(dir * 95 + 28, 120);
+  ctx.closePath();
+  ctx.fill();
+
+  // Sound-wave pulse rings when alert
+  if (isAlert) {
+    const waveR = 16 + ((state.elapsed * 48) % 34);
+    ctx.strokeStyle = `rgba(240, 120, 92, ${1 - waveR / 50})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, waveR, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Brass sentry lantern housing
+  ctx.fillStyle = "#2c382f";
+  ctx.strokeStyle = isAlert ? "#e66a54" : "#b78d4a";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(-14, -10, 28, 20, 6);
+  ctx.fill();
+  ctx.stroke();
+
+  // Glowing eye/sensor lens
+  ctx.fillStyle = isAlert ? "#ff7b61" : "#e2c896";
+  ctx.beginPath();
+  ctx.arc(dir * 5, 0, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
 }
 
 function drawTutorialCard() {
@@ -655,6 +734,8 @@ resetBtn.addEventListener("click", () => {
   state.tutorialHoldTime = 0;
   state.tutorialDone = false;
   state.speedChanged = false;
+  state.noiseLevel = 0;
+  state.sentry = { x: 140, dir: 1, alert: 0 };
   dial.value = "50";
   levelCards.forEach((c) => c.classList.toggle("is-selected", c.dataset.level === "1"));
   speedButtons.forEach((b) => b.classList.toggle("is-active", b.dataset.speed === "1"));
