@@ -34,9 +34,53 @@
         Your browser does not support the HTML5 canvas element.
       </canvas>
       <div id="canvas-overlay" class="canvas-overlay">
-        <h2>Herbarium Rheostat</h2>
-        <p>Adjust the rheostat dial to keep the specimen in the ideal climate zone.</p>
-        <button id="start-btn" class="btn btn--primary" type="button">Start Game</button>
+        <!-- Main Menu View -->
+        <div id="menu-main" class="menu-view">
+          <h2>Herbarium Rheostat</h2>
+          <p>Balance light, warmth, and moisture to preserve rare botanical specimens.</p>
+          <div class="menu-actions">
+            <button id="start-btn" class="btn btn--primary" type="button">Start</button>
+            <button id="levels-btn" class="btn btn--menu" type="button">Levels</button>
+            <button id="instructions-btn" class="btn btn--menu" type="button">Instructions</button>
+          </div>
+        </div>
+
+        <!-- Level Select View -->
+        <div id="menu-levels" class="menu-view is-hidden">
+          <h2>Select Level</h2>
+          <p>Choose a conservatory chamber to begin.</p>
+          <div class="level-grid">
+            <button class="level-card is-selected" type="button" data-level="1">
+              <span class="level-card__num">Level 1</span>
+              <span class="level-card__name">Fern Nursery</span>
+            </button>
+            <button class="level-card" type="button" data-level="2">
+              <span class="level-card__num">Level 2</span>
+              <span class="level-card__name">Orchid Conservatory</span>
+            </button>
+            <button class="level-card" type="button" data-level="3">
+              <span class="level-card__num">Level 3</span>
+              <span class="level-card__name">Desert Glasshouse</span>
+            </button>
+          </div>
+          <div class="menu-actions">
+            <button id="levels-back-btn" class="btn btn--menu" type="button">Back</button>
+          </div>
+        </div>
+
+        <!-- Instructions View -->
+        <div id="menu-instructions" class="menu-view is-hidden">
+          <h2>Instructions</h2>
+          <ul class="instructions-list">
+            <li>Slide the <strong>Rheostat Intensity</strong> dial to control the glasshouse climate.</li>
+            <li>Keep the dial inside the balanced green zone (<strong>30% – 70%</strong>) to protect the specimen.</li>
+            <li>Below 30% is too cool and shaded; above 70% is too warm and dry.</li>
+            <li>Use <strong>Reset</strong> or <strong>Menu</strong> anytime to switch chambers or start over.</li>
+          </ul>
+          <div class="menu-actions">
+            <button id="instructions-back-btn" class="btn btn--menu" type="button">Back</button>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -55,6 +99,7 @@
         />
       </div>
       <div class="controls__actions">
+        <button id="menu-btn" class="btn" type="button">Menu</button>
         <button id="reset-btn" class="btn" type="button">Reset</button>
       </div>
     </section>

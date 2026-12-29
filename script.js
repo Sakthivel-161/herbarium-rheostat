@@ -2,8 +2,17 @@ const canvas = document.getElementById("game-canvas");
 const ctx = canvas.getContext("2d");
 
 const overlay = document.getElementById("canvas-overlay");
+const menuMain = document.getElementById("menu-main");
+const menuLevels = document.getElementById("menu-levels");
+const menuInstructions = document.getElementById("menu-instructions");
 const startBtn = document.getElementById("start-btn");
+const levelsBtn = document.getElementById("levels-btn");
+const instructionsBtn = document.getElementById("instructions-btn");
+const levelsBackBtn = document.getElementById("levels-back-btn");
+const instructionsBackBtn = document.getElementById("instructions-back-btn");
+const menuBtn = document.getElementById("menu-btn");
 const resetBtn = document.getElementById("reset-btn");
+const levelCards = document.querySelectorAll(".level-card");
 const dial = document.getElementById("rheostat-dial");
 const valueLabel = document.getElementById("rheostat-value");
 const specimenStatus = document.getElementById("specimen-status");
@@ -120,10 +129,37 @@ dial.addEventListener("input", () => {
   updateUI();
 });
 
+function showMenuView(view) {
+  menuMain.classList.toggle("is-hidden", view !== "main");
+  menuLevels.classList.toggle("is-hidden", view !== "levels");
+  menuInstructions.classList.toggle("is-hidden", view !== "instructions");
+}
+
+function openMainMenu() {
+  state.running = false;
+  showMenuView("main");
+  overlay.classList.remove("is-hidden");
+}
+
 startBtn.addEventListener("click", () => {
   state.running = true;
   overlay.classList.add("is-hidden");
   updateUI();
+});
+
+levelsBtn.addEventListener("click", () => showMenuView("levels"));
+instructionsBtn.addEventListener("click", () => showMenuView("instructions"));
+levelsBackBtn.addEventListener("click", () => showMenuView("main"));
+instructionsBackBtn.addEventListener("click", () => showMenuView("main"));
+menuBtn.addEventListener("click", openMainMenu);
+
+levelCards.forEach((card) => {
+  card.addEventListener("click", () => {
+    const level = Number(card.dataset.level);
+    state.stage = level;
+    levelCards.forEach((c) => c.classList.toggle("is-selected", c === card));
+    updateUI();
+  });
 });
 
 resetBtn.addEventListener("click", () => {
@@ -133,7 +169,8 @@ resetBtn.addEventListener("click", () => {
   state.score = 0;
   state.stage = 1;
   dial.value = "50";
-  overlay.classList.remove("is-hidden");
+  levelCards.forEach((c) => c.classList.toggle("is-selected", c.dataset.level === "1"));
+  openMainMenu();
   updateUI();
 });
 
