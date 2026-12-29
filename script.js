@@ -43,6 +43,8 @@ const state = {
   specimens: [],
   spawnTimer: 0,
   spriteFrame: 0,
+  warning: null,
+  warningTimer: 0,
   rafId: null,
   lastTime: 0,
 };
@@ -128,6 +130,46 @@ function updateEngine(dt) {
     s.x += beltSpeed * dt;
   }
   state.specimens = state.specimens.filter((s) => s.x < canvas.width - 42);
+
+  // Collision detection: specimen spacing & climate scanner gate
+  if (state.warningTimer > 0) {
+    state.warningTimer = Math.max(0, state.warningTimer - dt);
+    if (state.warningTimer === 0) {
+      state.warning = null;
+    }
+  }
+
+  for (let i = 0; i < state.specimens.length; i++) {
+    for (let j = i + 1; j < state.specimens.length; j++) {
+      const a = state.specimens[i];
+      const b = state.specimens[j];
+      const dist = Math.abs(a.x - b.x);
+      if (dist < 30) {
+        const push = (30 - dist) * 0.5;
+        if (a.x <= b.x) {
+          a.x -= push;
+          b.x += push;
+        } else {
+          a.x += push;
+          b.x -= push;
+        }
+        state.warning = "WARNING: Specimen crowding detected!";
+        state.warningTimer = 1.2;
+      }
+    }
+  }
+
+  const gateHalfWidth = 55;
+  const gateCenter = canvas.width / 2;
+  const inZone = isInIdealZone(state.intensity);
+  for (const s of state.specimens) {
+    const inGate = s.x + 13 >= gateCenter - gateHalfWidth && s.x - 13 <= gateCenter + gateHalfWidth;
+    if (inGate && !inZone) {
+      state.stability = Math.max(0, state.stability - dt * 5);
+      state.warning = `WARNING: ${s.type.toUpperCase()} entering gate in unstable climate!`;
+      state.warningTimer = 0.8;
+    }
+  }
 
   // Update floating pollen/mist particles
   for (const p of state.particles) {
@@ -388,6 +430,42 @@ function drawGameScreen() {
   // Animated greenhouse conveyor belt
   drawConveyorBelt(width, height);
 
+  // Climate scanner gate overlay on belt
+  const gateCenter = width / 2;
+  const gateW = 110;
+  const gateY = height - 132;
+  const hasWarning = Boolean(state.warning);
+  ctx.save();
+  ctx.strokeStyle = hasWarning
+    ? "rgba(235, 108, 86, 0.9)"
+    : inZone
+      ? "rgba(126, 200, 139, 0.65)"
+      : "rgba(226, 180, 108, 0.65)";
+  ctx.lineWidth = hasWarning ? 3 : 2;
+  ctx.setLineDash([6, 4]);
+  ctx.strokeRect(gateCenter - gateW / 2, gateY, gateW, 66);
+  ctx.setLineDash([]);
+  ctx.restore();
+
+  // Collision / climate warning banner
+  if (hasWarning) {
+    const pulse = 0.72 + Math.sin(elapsed * 14) * 0.22;
+    ctx.save();
+    ctx.fillStyle = `rgba(184, 62, 46, ${pulse})`;
+    ctx.beginPath();
+    ctx.roundRect(width / 2 - 210, 16, 420, 34, 17);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255, 214, 198, 0.85)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = "#fff7f2";
+    ctx.font = "bold 13px system-ui, -apple-system, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(state.warning, width / 2, 33);
+    ctx.restore();
+  }
+
   // Bottom intensity meter bar with ideal zone highlight
   const barWidth = width - 160;
   const barX = 80;
@@ -506,6 +584,8 @@ resetBtn.addEventListener("click", () => {
   state.specimens = [];
   state.spawnTimer = 0;
   state.spriteFrame = 0;
+  state.warning = null;
+  state.warningTimer = 0;
   dial.value = "50";
   levelCards.forEach((c) => c.classList.toggle("is-selected", c.dataset.level === "1"));
   speedButtons.forEach((b) => b.classList.toggle("is-active", b.dataset.speed === "1"));
