@@ -45,6 +45,10 @@ const state = {
   spriteFrame: 0,
   warning: null,
   warningTimer: 0,
+  tutorialStep: 0,
+  tutorialHoldTime: 0,
+  tutorialDone: false,
+  speedChanged: false,
   rafId: null,
   lastTime: 0,
 };
@@ -168,6 +172,22 @@ function updateEngine(dt) {
       state.stability = Math.max(0, state.stability - dt * 5);
       state.warning = `WARNING: ${s.type.toUpperCase()} entering gate in unstable climate!`;
       state.warningTimer = 0.8;
+    }
+  }
+
+  // Level 1 (Fern Nursery) guided tutorial progression
+  if (state.stage === 1 && !state.tutorialDone) {
+    if (state.tutorialStep === 0 && inZone) {
+      state.tutorialHoldTime += dt;
+      if (state.tutorialHoldTime >= 1.2) {
+        state.tutorialStep = 1;
+        state.tutorialHoldTime = 0;
+      }
+    } else if (state.tutorialStep === 1 && state.score >= 3) {
+      state.tutorialStep = 2;
+    } else if (state.tutorialStep === 2 && state.speedChanged) {
+      state.tutorialStep = 3;
+      state.tutorialDone = true;
     }
   }
 
@@ -466,6 +486,11 @@ function drawGameScreen() {
     ctx.restore();
   }
 
+  // Level 1 guided tutorial room card
+  if (state.stage === 1 && state.running) {
+    drawTutorialCard();
+  }
+
   // Bottom intensity meter bar with ideal zone highlight
   const barWidth = width - 160;
   const barX = 80;
@@ -483,6 +508,45 @@ function drawGameScreen() {
   ctx.beginPath();
   ctx.arc(markerX, barY + 5, 7, 0, Math.PI * 2);
   ctx.fill();
+}
+
+function drawTutorialCard() {
+  const x = 18;
+  const y = 16;
+  const w = 290;
+  const h = 62;
+
+  ctx.save();
+  ctx.fillStyle = "rgba(22, 38, 28, 0.84)";
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, 10);
+  ctx.fill();
+  ctx.strokeStyle = state.tutorialDone ? "#7ec88b" : "#b78d4a";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = state.tutorialDone ? "#a8e6b4" : "#e2c896";
+  ctx.font = "bold 11px system-ui, -apple-system, sans-serif";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "top";
+  ctx.fillText(
+    state.tutorialDone ? "TUTORIAL COMPLETE" : `TUTORIAL • STEP ${state.tutorialStep + 1} OF 3`,
+    x + 12,
+    y + 10
+  );
+
+  ctx.fillStyle = "#f2f6ef";
+  ctx.font = "12px system-ui, -apple-system, sans-serif";
+  let text = "All set! Keep specimens thriving or try Level 2.";
+  if (state.tutorialStep === 0) {
+    text = "Keep the dial inside the green zone (30–70%).";
+  } else if (state.tutorialStep === 1) {
+    text = `Preserve 3 specimens (${Math.min(state.score, 3)}/3).`;
+  } else if (state.tutorialStep === 2) {
+    text = "Click a Speed button (0.5×–2×) to test pace.";
+  }
+  ctx.fillText(text, x + 12, y + 32);
+  ctx.restore();
 }
 
 function updateUI() {
@@ -567,6 +631,7 @@ levelCards.forEach((card) => {
 speedButtons.forEach((btn) => {
   btn.addEventListener("click", () => {
     state.speed = Number(btn.dataset.speed);
+    state.speedChanged = true;
     speedButtons.forEach((b) => b.classList.toggle("is-active", b === btn));
   });
 });
@@ -586,6 +651,10 @@ resetBtn.addEventListener("click", () => {
   state.spriteFrame = 0;
   state.warning = null;
   state.warningTimer = 0;
+  state.tutorialStep = 0;
+  state.tutorialHoldTime = 0;
+  state.tutorialDone = false;
+  state.speedChanged = false;
   dial.value = "50";
   levelCards.forEach((c) => c.classList.toggle("is-selected", c.dataset.level === "1"));
   speedButtons.forEach((b) => b.classList.toggle("is-active", b.dataset.speed === "1"));
