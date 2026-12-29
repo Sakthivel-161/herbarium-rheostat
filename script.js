@@ -50,6 +50,7 @@ const state = {
   tutorialDone: false,
   speedChanged: false,
   noiseLevel: 0,
+  sporeLevel: 0,
   sentry: { x: 140, dir: 1, alert: 0 },
   rafId: null,
   lastTime: 0,
@@ -217,6 +218,21 @@ function updateEngine(dt) {
     }
   } else {
     state.sentry.alert = Math.max(0, state.sentry.alert - dt * 0.5);
+  }
+
+  // Spore contamination rises when too cool/humid or during sentry alerts
+  if (state.intensity < level.minIdeal || state.sentry.alert > 0.5) {
+    state.sporeLevel = Math.min(100, state.sporeLevel + dt * 9.5);
+  } else if (inZone) {
+    state.sporeLevel = Math.max(0, state.sporeLevel - dt * 7);
+  } else {
+    state.sporeLevel = Math.max(0, state.sporeLevel - dt * 2.5);
+  }
+
+  if (state.sporeLevel > 75) {
+    state.stability = Math.max(0, state.stability - dt * 4);
+    state.warning = "WARNING: High spore contamination! Warm up into the green zone.";
+    state.warningTimer = 0.75;
   }
 
   // Update floating pollen/mist particles
@@ -530,6 +546,12 @@ function drawGameScreen() {
   // Conveyor noise & alert gauge
   drawNoiseGauge(width);
 
+  // Spore contamination haze & gauge
+  if (state.sporeLevel > 25) {
+    drawSporeEffects(width, height);
+  }
+  drawSporeGauge(width);
+
   // Bottom intensity meter bar with ideal zone highlight
   const barWidth = width - 160;
   const barX = 80;
@@ -650,6 +672,81 @@ function drawNoiseGauge(width) {
 
   const fillW = (state.noiseLevel / 100) * barW;
   ctx.fillStyle = isLoud ? "#e66a54" : state.noiseLevel > 40 ? "#e2b262" : "#7ec88b";
+  ctx.beginPath();
+  ctx.roundRect(barX, barY, fillW, 8, 4);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawSporeEffects(width, height) {
+  const intensity = Math.min(1, (state.sporeLevel - 25) / 75);
+  ctx.save();
+
+  // Translucent misty spore haze
+  const haze = ctx.createRadialGradient(
+    width / 2,
+    height * 0.55,
+    40,
+    width / 2,
+    height * 0.55,
+    width * 0.65
+  );
+  haze.addColorStop(0, `rgba(148, 112, 178, ${intensity * 0.14})`);
+  haze.addColorStop(1, `rgba(92, 68, 128, ${intensity * 0.34})`);
+  ctx.fillStyle = haze;
+  ctx.fillRect(0, 0, width, height);
+
+  // Floating glowing spore motes
+  const count = Math.floor(8 + intensity * 18);
+  for (let i = 0; i < count; i++) {
+    const sx = (i * 97 + state.elapsed * (18 + (i % 5) * 6)) % width;
+    const sy = 50 + ((i * 53 + Math.sin(state.elapsed * 1.6 + i) * 32) % (height - 110));
+    ctx.fillStyle = `rgba(198, 166, 224, ${0.28 + intensity * 0.45})`;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 2 + (i % 3), 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+function drawSporeGauge(width) {
+  const w = 156;
+  const h = 44;
+  const x = width - w - 18;
+  const y = 68;
+  const level = Math.round(state.sporeLevel);
+  const isHigh = level > 75;
+
+  ctx.save();
+  ctx.fillStyle = "rgba(22, 38, 28, 0.84)";
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, 10);
+  ctx.fill();
+  ctx.strokeStyle = isHigh ? "#c58ee8" : "#8f7ca6";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = isHigh ? "#e2c2f7" : "#c8b6db";
+  ctx.font = "bold 10px system-ui, -apple-system, sans-serif";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "top";
+  ctx.fillText(isHigh ? "SPORES • CRITICAL" : "SPORES", x + 10, y + 7);
+
+  ctx.textAlign = "right";
+  ctx.fillText(`${level}%`, x + w - 10, y + 7);
+
+  const barX = x + 10;
+  const barY = y + 25;
+  const barW = w - 20;
+  ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
+  ctx.beginPath();
+  ctx.roundRect(barX, barY, barW, 8, 4);
+  ctx.fill();
+
+  const fillW = (level / 100) * barW;
+  ctx.fillStyle = isHigh ? "#c97be8" : level > 40 ? "#a57fc4" : "#7ec8a6";
   ctx.beginPath();
   ctx.roundRect(barX, barY, fillW, 8, 4);
   ctx.fill();
@@ -803,6 +900,7 @@ resetBtn.addEventListener("click", () => {
   state.tutorialDone = false;
   state.speedChanged = false;
   state.noiseLevel = 0;
+  state.sporeLevel = 0;
   state.sentry = { x: 140, dir: 1, alert: 0 };
   dial.value = "50";
   levelCards.forEach((c) => c.classList.toggle("is-selected", c.dataset.level === "1"));
