@@ -42,6 +42,7 @@ const state = {
   beltOffset: 0,
   upperBeltOffset: 0,
   scoreTimer: 0,
+  penaltyTimer: 0,
   driftDir: 1,
   particles: [],
   specimens: [],
@@ -106,17 +107,32 @@ function updateEngine(dt) {
   state.intensity = Math.max(0, Math.min(100, state.intensity + wave * level.driftSpeed * dt));
   dial.value = String(Math.round(state.intensity));
 
-  // Stability & specimen preservation scoring
+  // Stability, specimen preservation scoring & difficulty progression
   if (isInIdealZone(state.intensity)) {
     state.stability = Math.min(100, state.stability + dt * 5.5);
     state.scoreTimer += dt;
-    if (state.scoreTimer >= 1.5) {
-      state.score += 1;
+    if (state.scoreTimer >= 1.2) {
+      state.score += state.stage;
       state.scoreTimer = 0;
+
+      // Auto-advance stages at score milestones
+      if (state.stage === 1 && state.score >= 10) {
+        state.stage = 2;
+        levelCards.forEach((c) => c.classList.toggle("is-selected", c.dataset.level === "2"));
+      } else if (state.stage === 2 && state.score >= 25) {
+        state.stage = 3;
+        levelCards.forEach((c) => c.classList.toggle("is-selected", c.dataset.level === "3"));
+      }
     }
+    state.penaltyTimer = 0;
   } else {
     state.stability = Math.max(0, state.stability - dt * level.drainRate);
     state.scoreTimer = 0;
+    state.penaltyTimer += dt;
+    if (state.penaltyTimer >= 2.2) {
+      state.score = Math.max(0, state.score - 1);
+      state.penaltyTimer = 0;
+    }
   }
 
   // Advance animated conveyor belt(s) based on rheostat intensity
@@ -918,6 +934,7 @@ resetBtn.addEventListener("click", () => {
   state.stability = 100;
   state.score = 0;
   state.scoreTimer = 0;
+  state.penaltyTimer = 0;
   state.stage = 1;
   state.speed = 1;
   state.elapsed = 0;
