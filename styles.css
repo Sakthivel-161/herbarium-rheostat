@@ -112,6 +112,16 @@ body {
   color: var(--fern-deep);
 }
 
+.hud__item--status.is-alert {
+  background: linear-gradient(180deg, #fff1ed 0%, #f9d5cb 100%);
+  border-color: #d96b52;
+  border-bottom-color: #b84830;
+}
+
+.hud__item--status.is-alert .hud__value {
+  color: #a6341f;
+}
+
 /* Glasshouse viewport frame */
 .canvas-wrapper {
   position: relative;

@@ -20,7 +20,10 @@ const valueLabel = document.getElementById("rheostat-value");
 const specimenStatus = document.getElementById("specimen-status");
 const hudStability = document.getElementById("hud-stability");
 const hudScore = document.getElementById("hud-score");
+const hudTimer = document.getElementById("hud-timer");
 const hudStage = document.getElementById("hud-stage");
+const hudWarning = document.getElementById("hud-warning");
+const hudWarningCard = document.getElementById("hud-warning-card");
 
 const LEVELS = {
   1: { name: "Fern Nursery", minIdeal: 30, maxIdeal: 70, driftSpeed: 4.5, drainRate: 8 },
@@ -793,13 +796,24 @@ function drawTutorialCard() {
   ctx.restore();
 }
 
+function formatTime(seconds) {
+  const total = Math.floor(seconds);
+  const mins = String(Math.floor(total / 60)).padStart(2, "0");
+  const secs = String(total % 60).padStart(2, "0");
+  return `${mins}:${secs}`;
+}
+
 function updateUI() {
   const roundedIntensity = Math.round(state.intensity);
   valueLabel.textContent = roundedIntensity;
   specimenStatus.textContent = getStatusMessage(roundedIntensity);
   hudStability.textContent = `${Math.round(state.stability)}%`;
   hudScore.textContent = state.score;
+  hudTimer.textContent = formatTime(state.elapsed);
   hudStage.textContent = state.stage;
+  const hasAlert = Boolean(state.warning);
+  hudWarning.textContent = hasAlert ? "WARN" : "OK";
+  hudWarningCard.classList.toggle("is-alert", hasAlert);
   drawGameScreen();
 }
 
