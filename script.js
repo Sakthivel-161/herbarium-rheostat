@@ -36,6 +36,7 @@ const state = {
   stage: 1,
   speed: 1,
   elapsed: 0,
+  beltOffset: 0,
   scoreTimer: 0,
   driftDir: 1,
   particles: [],
@@ -102,6 +103,10 @@ function updateEngine(dt) {
     state.scoreTimer = 0;
   }
 
+  // Advance animated conveyor belt based on rheostat intensity
+  const beltSpeed = 24 + state.intensity * 1.15;
+  state.beltOffset = (state.beltOffset + beltSpeed * dt) % 48;
+
   // Update floating pollen/mist particles
   for (const p of state.particles) {
     p.x += p.vx * dt;
@@ -117,6 +122,75 @@ function updateEngine(dt) {
   if (state.stability <= 0) {
     stopLoop();
     openMainMenu();
+  }
+}
+
+function drawConveyorBelt(width, height) {
+  const beltY = height - 92;
+  const beltH = 26;
+  const beltX = 48;
+  const beltW = width - 96;
+  const slatSpacing = 48;
+
+  // Belt housing
+  ctx.fillStyle = "#1f2b22";
+  ctx.strokeStyle = "#b78d4a";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(beltX, beltY, beltW, beltH, 13);
+  ctx.fill();
+  ctx.stroke();
+
+  // Animated moving treads
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(beltX + 6, beltY + 3, beltW - 12, beltH - 6, 10);
+  ctx.clip();
+  ctx.strokeStyle = "rgba(226, 200, 150, 0.35)";
+  ctx.lineWidth = 4;
+  for (let x = beltX - slatSpacing + state.beltOffset; x < beltX + beltW + slatSpacing; x += slatSpacing) {
+    ctx.beginPath();
+    ctx.moveTo(x, beltY + 2);
+    ctx.lineTo(x + 12, beltY + beltH - 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Rotating end rollers
+  const rollerAngle = (state.beltOffset / slatSpacing) * Math.PI * 2;
+  [beltX + 13, beltX + beltW - 13].forEach((rx) => {
+    const ry = beltY + beltH / 2;
+    ctx.save();
+    ctx.translate(rx, ry);
+    ctx.rotate(rollerAngle);
+    ctx.fillStyle = "#b78d4a";
+    ctx.beginPath();
+    ctx.arc(0, 0, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#1f2b22";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-6, 0);
+    ctx.lineTo(6, 0);
+    ctx.moveTo(0, -6);
+    ctx.lineTo(0, 6);
+    ctx.stroke();
+    ctx.restore();
+  });
+
+  // Small potted specimen trays riding along the belt
+  const traySpacing = 180;
+  const trayOffset = (state.elapsed * (24 + state.intensity * 1.15)) % traySpacing;
+  for (let x = beltX + 40 + trayOffset; x < beltX + beltW - 30; x += traySpacing) {
+    // Terracotta pot
+    ctx.fillStyle = "#b86a4b";
+    ctx.fillRect(x - 10, beltY - 14, 20, 14);
+    // Sprout leaf
+    ctx.fillStyle = "#7ec88b";
+    ctx.beginPath();
+    ctx.ellipse(x - 5, beltY - 19, 6, 3.5, -0.5, 0, Math.PI * 2);
+    ctx.ellipse(x + 5, beltY - 19, 6, 3.5, 0.5, 0, Math.PI * 2);
+    ctx.fill();
   }
 }
 
@@ -197,6 +271,9 @@ function drawGameScreen() {
   ctx.lineTo(0, 68);
   ctx.stroke();
   ctx.restore();
+
+  // Animated greenhouse conveyor belt
+  drawConveyorBelt(width, height);
 
   // Bottom intensity meter bar with ideal zone highlight
   const barWidth = width - 160;
@@ -312,6 +389,7 @@ resetBtn.addEventListener("click", () => {
   state.stage = 1;
   state.speed = 1;
   state.elapsed = 0;
+  state.beltOffset = 0;
   dial.value = "50";
   levelCards.forEach((c) => c.classList.toggle("is-selected", c.dataset.level === "1"));
   speedButtons.forEach((b) => b.classList.toggle("is-active", b.dataset.speed === "1"));
